@@ -6,7 +6,11 @@ import Stats from '@/components/stats';
 import useAuth from '@/hooks/useAuth';
 import { useEffect, useState } from 'react';
 import TasksCard from '@/components/tasksCard';
+import axios from 'axios';
 import { getAuthHeaders } from '@/lib/api';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 export default function Dashboard() {
 	const { user, userLoading } = useAuth();
 	const [analytics, setAnalytics] = useState(null);
@@ -17,22 +21,21 @@ export default function Dashboard() {
 		const fetchDashboardAnalytics = async () => {
 			try {
 				setAnalyticsLoading(true);
-				const token = localStorage.getItem('token'); // Adjust based on your auth storage
-				
-				const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/analytics/dashboard`, {
-					headers: getAuthHeaders(),
-				});
 
-				if (!response.ok) {
-					throw new Error('Failed to fetch dashboard analytics');
-				}
+				// Use axios to benefit from the interceptor
+				const response = await axios.get(
+					`${API_URL}/analytics/dashboard`,
+					{
+						headers: getAuthHeaders(),
+					}
+				);
 
-				const result = await response.json();
-				
-				if (result.success) {
-					setAnalytics(result.data);
+				if (response.data?.success) {
+					setAnalytics(response.data.data);
 				} else {
-					throw new Error(result.message || 'Failed to fetch analytics');
+					throw new Error(
+						response.data?.message || 'Failed to fetch analytics'
+					);
 				}
 			} catch (err) {
 				setError(err.message || 'An error occurred');
@@ -42,8 +45,10 @@ export default function Dashboard() {
 			}
 		};
 
-		fetchDashboardAnalytics();
-	}, []);
+		if (!userLoading && user) {
+			fetchDashboardAnalytics();
+		}
+	}, [user, userLoading]);
 
 	return (
 		<>
@@ -51,7 +56,7 @@ export default function Dashboard() {
 				<h2 className='text-left text-xl font-semibold tracking-tight text-gray-100 mb-2 lg:mb-0'>
 					{!userLoading ? `Welcome, ${user?.firstName}` : ``}
 				</h2>
-				
+
 				{analyticsLoading || userLoading ? (
 					<div className='flex items-center justify-center h-screen'>
 						<svg
@@ -85,10 +90,16 @@ export default function Dashboard() {
 							<PieChart stats={analytics.byStatus} />
 						</div>
 						<div className='sm:col-span-1 lg:col-span-1 overflow-auto'>
-							<RecentCard recentApplications={analytics.recentApplications} />
+							<RecentCard
+								recentApplications={
+									analytics.recentApplications
+								}
+							/>
 						</div>
 						<div className='col-span-1 sm:col-span-1 lg:col-span-2 overflow-auto'>
-							<TasksCard upcomingTasks={analytics.upcomingTasks} />
+							<TasksCard
+								upcomingTasks={analytics.upcomingTasks}
+							/>
 						</div>
 					</div>
 				) : null}
